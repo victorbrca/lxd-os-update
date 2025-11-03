@@ -1,0 +1,42 @@
+---
+# Run YUM updates --------------------------------------------------------------
+
+- name: YUM update block
+  block:
+    - name: Running YUM updates                           # noqa: package-latest
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+      register: yum_output
+
+    - name: Checking if reboot is required      # noqa: command-instead-of-shell
+      ansible.builtin.shell: needs-restarting -r
+      failed_when: false
+      register: reboot_required
+      changed_when: false
+  # end block
+
+# Reboot -----------------------------------------------------------------------
+
+- name: Reboot block
+  when: yum_output.changed and reboot_required.rc != 0 and reboot_if_needed
+  block:
+    - name: Rebooting                           # noqa: command-instead-of-shell
+      ansible.builtin.shell: shutdown -r now "Ansible Security Updates Triggered"
+      ignore_errors: true
+      changed_when: false
+      async: 1
+      poll: 0
+
+    - name: Waiting for instance to come back after reboot
+      ansible.builtin.wait_for_connection:
+        connect_timeout: 60
+        sleep: 5
+        delay: 5
+        timeout: 300
+      register: reboot_result
+
+    - name: Displaying reboot time
+      ansible.builtin.debug:
+        msg: "The system rebooted in {{ reboot_result.elapsed }} seconds."
+  # end block

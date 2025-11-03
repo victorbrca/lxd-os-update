@@ -1,0 +1,10 @@
+---
+apt_distros:
+  - debian
+  - kali
+  - raspbian
+  - ubuntu
+
+yum_distros:
+  - rhel
+  - oracle

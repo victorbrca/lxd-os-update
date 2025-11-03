@@ -1,0 +1,22 @@
+---
+# Run Windows Updates ----------------------------------------------------------
+
+- name: Install windows update
+  ansible.windows.win_powershell:
+    script: |
+      Install-WindowsUpdate -AcceptAll
+  register: windows_update_output
+  become: true
+  become_method: runas
+  become_user: "{{ ansible_user }}"
+
+# Reboot -----------------------------------------------------------------------
+
+- name: Reboot if needed
+  ansible.windows.win_powershell:
+    script: |
+      Get-WURebootStatus -AutoReboot
+  become: true
+  become_method: runas
+  become_user: "{{ ansible_user }}"
+  when: reboot_if_needed

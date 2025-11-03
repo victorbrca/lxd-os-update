@@ -1,0 +1,8 @@
+---
+# This playbook updates OS
+
+- name: Runs OS updates
+  hosts: all
+  gather_facts: false
+  roles:
+    - os-update

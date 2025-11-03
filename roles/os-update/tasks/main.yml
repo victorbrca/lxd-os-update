@@ -1,0 +1,97 @@
+---
+# Main task file for os-update
+
+- name: Get state of instances
+  ansible.builtin.command: lxc list -c ns -f csv
+  changed_when: false
+  delegate_to: localhost
+  run_once: true
+  register: lxd_host_state_output
+  when: update_non_running
+
+- name: Create variable with instance state
+  ansible.builtin.set_fact:
+    lxd_host_state: >
+      {{
+        lxd_host_state
+          | default([]) +
+            [
+              {
+                'name': item.split(',')[0],
+                'state': item.split(',')[1]
+              }
+            ]
+      }}
+  loop: "{{ lxd_host_state_output.stdout_lines }}"
+  delegate_to: localhost
+  run_once: true
+  when: update_non_running and item.split(',')[0] in ansible_play_hosts
+
+- name: Start instances
+  community.general.lxd_container:
+    name: "{{ item.name }}"
+    state: started
+    wait_for_container: true
+    wait_for_ipv4_addresses: true
+  loop: "{{ lxd_host_state | rejectattr('state', 'equalto', 'RUNNING') }}"
+  loop_control:
+    label: "Starting {{ item.name }}"
+  register: start_instances
+  delegate_to: localhost
+  run_once: true
+  when: update_non_running
+
+- name: Wait for instances to start
+  ansible.builtin.pause:
+    seconds: 30
+  when: update_non_running and start_instances.changed
+  delegate_to: localhost
+  run_once: true
+
+- name: Refresh block
+  when: update_non_running and start_instances.changed
+  block:
+    - name: Refresh inventory
+      meta: refresh_inventory
+  # end block
+
+- name: Install RHEL updates
+  ansible.builtin.include_tasks: yum-update.yml
+  when:
+    - group_names | intersect(yum_distros) | length > 0 and
+      ansible_lxd_state == 'running'
+
+- name: Install APT updates
+  ansible.builtin.include_tasks: apt-update.yml
+  when:
+    - group_names | intersect(apt_distros) | length > 0 and
+      ansible_lxd_state == 'running'
+
+- name: Install Windows updates
+  ansible.builtin.include_tasks: windows-update.yml
+  when:
+    - "'windows' in group_names and ansible_lxd_state == 'running'"
+
+- name: Stop instances
+  community.general.lxd_container:
+    name: "{{ item.name }}"
+    state: stopped
+    wait_for_container: true
+  loop: "{{ lxd_host_state | selectattr('state', 'equalto', 'STOPPED') }}"
+  loop_control:
+    label: "Stopping {{ item.name }}"
+  delegate_to: localhost
+  run_once: true
+  when: update_non_running and item.name in ansible_play_hosts
+
+- name: Freeze instances
+  community.general.lxd_container:
+    name: "{{ item.name }}"
+    state: frozen
+    wait_for_container: true
+  loop: "{{ lxd_host_state | selectattr('state', 'equalto', 'FROZEN') }}"
+  loop_control:
+    label: "Freezing {{ item.name }}"
+  delegate_to: localhost
+  run_once: true
+  when: update_non_running and item.name in ansible_play_hosts

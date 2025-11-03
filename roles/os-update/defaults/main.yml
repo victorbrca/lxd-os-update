@@ -1,0 +1,6 @@
+---
+# Reboot instance if needed after update: true, false
+reboot_if_needed: true
+
+# Updates non running instances
+update_non_running: true
