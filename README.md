@@ -8,7 +8,7 @@ Ansible project to run OS updates on LXD VMs and containers. The following is pe
 
 ## Limitations
 
-The existing Ansible LXD inventory plugin hardcodes the `ansible_connection` variable to ssh when it finds an IP address assigned to an instance, and `ansible_host` to the IP address. This brakes the use of the LXD connection plugin, even if you overwrite `ansible_connection` as it uses the discovered IP address for `ansible_host`:
+The existing Ansible LXD inventory plugin hardcodes the `ansible_connection` variable to 'ssh' when it finds an IP address assigned to an instance, and `ansible_host` to the IP address. This brakes the use of the LXD connection plugin, even if you overwrite `ansible_connection` as it uses the discovered IP address for `ansible_host`:
 
 ```
 $ ansible-inventory --host ubuntu-2404
@@ -46,19 +46,19 @@ ubuntu-2404 | UNREACHABLE! => {
 
 > Error: `Error: Failed to fetch instance "10"`
 
-The solution was to use a custom inventory file, included in the project. Windows instances have the `ansible_connection` set to 'ssh' in group_vars.
+The solution was to use a custom inventory script, included in the project. Windows instances have the `ansible_connection` set to 'ssh' in group_vars.
 
 ## Requirements
 
 The following is needed:
 
-+ Ansible
++ Ansible (host)
   + Ansible collections (see `requirements.yml`):
     + community.general
     + ansible.windows
 + The `image.os` config attribute needs to be set to the OS of instance (instructions below)
-+ `python3` should be installed on the instance (accordingly to your Ansible version)
-+ The LXD agent needs to be installed and running for the Ansible LXD connection plugin to work
++ `python3` should be installed on guest instances (accordingly to your Ansible version)
++ The LXD agent needs to be installed and runningon the guest instances for the Ansible LXD connection plugin to work
 + For Windows servers we will use SSH, so OpenSSH server needs to be configured, and the user needs to be an administrator (instructions below)
 
 ### The `image.os` Config Attribute
@@ -78,7 +78,7 @@ $ lxc list -cns,image.os:OS
 +------------------+---------+--------+
 | unifi-controller | STOPPED | ubuntu |
 +------------------+---------+--------+
-| windows11        | RUNNING |        |
+| windows11        | RUNNING |        |    <-- MISSING
 +------------------+---------+--------+
 ```
 
@@ -94,7 +94,7 @@ $ lxc config set rhel9 image.os=rhel
 
 ### LXD Agent
 
-The agent must be installed. Follow the instructions for your distro(s).
+The agent must be installed and running on the instances. Follow the instructions for your distro(s).
 
 ### SSH Server on Windows
 
@@ -127,7 +127,7 @@ c. Create a new ssh key pair if desired
 
 d. Copy the contents of your public key (e.g.: `id_rsa.pub`) to `C:\ProgramData\ssh\administrators_authorized_keys`
 
-e. Change de default shell - By default `Win32-OpenSSH` will uses `cmd.exe` as a shell. We want to configure a different shell in `HKEY_LOCAL_MACHINE\SOFTWARE\OpenSSH\DefaultShell`:
+e. Change de default shell to PowerShell in the registry key `HKEY_LOCAL_MACHINE\SOFTWARE\OpenSSH\DefaultShell`:
 
 ```PowerShell
 New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -PropertyType String -Force
@@ -162,6 +162,8 @@ Tuesday, October 28, 2025 7:48:35 PM
 ```
 
 ## Variables
+
+You can control different behaviors using the defaults and vars role variables.
 
 ### Role defaults
 
